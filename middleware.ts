@@ -75,5 +75,6 @@ export const config = {
     "/enable-tenant",
     "/settings/:path*",
     "/system-admin/:path*",
+    "/share/:path*",
   ]
 }

@@ -36,3 +36,16 @@ export function mayEditAgent(
   if (level === 'Read') return false
   return access.roleDefaultWrite
 }
+
+/**
+ * Who may manage an activation's share link: TenantAdmin / SysAdmin, or an
+ * explicit Owner grant on the agent. Write access or a role default is not enough.
+ */
+export function mayManageShare(
+  access: Pick<AgentEditPolicy, 'canEditAll' | 'levels'>,
+  agentName: string | null | undefined
+): boolean {
+  if (!agentName) return false
+  if (access.canEditAll) return true
+  return access.levels[decodeAgentNameParam(agentName)] === 'Owner'
+}

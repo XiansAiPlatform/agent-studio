@@ -1,5 +1,5 @@
-import type { Message } from '@/types/conversation';
-import type { XiansMessage } from '@/lib/xians/types';
+import type { Message, Topic } from '@/types/conversation';
+import type { XiansMessage, XiansTopicsResponse } from '@/lib/xians/types';
 
 /**
  * Determine the topic parameter for API calls
@@ -61,7 +61,8 @@ function extractContent(xiansMsg: { text?: string; data?: unknown }): string {
  */
 function extractFileAttachments(
   data: unknown,
-  messageId: string
+  messageId: string,
+  filesBasePath: string
 ): NonNullable<Message['attachments']> | undefined {
   if (typeof data === 'string') {
     const trimmed = data.trim();
@@ -93,7 +94,7 @@ function extractFileAttachments(
       if (typeof fileName !== 'string' || !fileName) return null;
       const fileId = typeof record.fileId === 'string' && record.fileId ? record.fileId : undefined;
       // Files stored in GridFS expose a download URL via the proxy; inline (legacy) files do not.
-      const url = fileId ? `/api/messaging/files/${encodeURIComponent(fileId)}` : undefined;
+      const url = fileId ? `${filesBasePath}/${encodeURIComponent(fileId)}` : undefined;
       return {
         type: 'file' as const,
         id: `${messageId}-file-${index}`,
@@ -116,7 +117,12 @@ function extractFileAttachments(
  * File is direction-agnostic: Incoming → user chip, Outgoing → agent chip. Both use
  * attachments (not messageType: 'file') so the normal chat bubble renderer applies.
  */
-export function mapXiansMessageToMessage(xiansMsg: XiansMessage): Message {
+export const MEMBER_FILES_BASE_PATH = '/api/messaging/files';
+
+export function mapXiansMessageToMessage(
+  xiansMsg: XiansMessage,
+  filesBasePath: string = MEMBER_FILES_BASE_PATH
+): Message {
   const role = xiansMsg.direction === 'Incoming' ? ('user' as const) : ('agent' as const);
   const rawType = (xiansMsg.messageType ?? 'Chat').toLowerCase();
   const messageType =
@@ -130,7 +136,7 @@ export function mapXiansMessageToMessage(xiansMsg: XiansMessage): Message {
   // fallback (which would stringify refs into the bubble).
   const isFile = rawType === 'file';
   const attachments = isFile
-    ? extractFileAttachments(xiansMsg.data, xiansMsg.id)
+    ? extractFileAttachments(xiansMsg.data, xiansMsg.id, filesBasePath)
     : undefined;
   const content = isFile ? (xiansMsg.text ?? '') : extractContent(xiansMsg);
 
@@ -226,4 +232,42 @@ export function getBackgroundTopicToastDescription(message: Message): string {
   }
 
   return '';
+}
+
+export const GENERAL_TOPIC_ID = 'general-discussions';
+
+/**
+ * Map the platform's topics to the UI list, with General Discussions (the
+ * topic with no scope) always present and first.
+ */
+export function mapXiansTopics(topics: XiansTopicsResponse['topics']): Topic[] {
+  const mapped: Topic[] = topics.map((topic) => ({
+    id: topic.scope ?? GENERAL_TOPIC_ID,
+    name: topic.scope ?? 'General Discussions',
+    createdAt: topic.lastMessageAt || new Date().toISOString(),
+    status: 'active' as const,
+    messages: [],
+    associatedTasks: [],
+    isDefault: topic.scope === null,
+    messageCount: topic.messageCount ?? 0,
+    lastMessageAt: topic.lastMessageAt,
+  }));
+
+  if (!mapped.some((t) => t.isDefault)) {
+    return [
+      {
+        id: GENERAL_TOPIC_ID,
+        name: 'General Discussions',
+        createdAt: new Date().toISOString(),
+        status: 'active' as const,
+        messages: [],
+        associatedTasks: [],
+        isDefault: true,
+        messageCount: 0,
+        lastMessageAt: undefined,
+      },
+      ...mapped,
+    ];
+  }
+  return mapped.sort((a, b) => (a.isDefault ? -1 : b.isDefault ? 1 : 0));
 }

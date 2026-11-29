@@ -165,6 +165,50 @@ owner (`participantId = taskOwner`). Sharing an agent/activation is not enough.
 
 ---
 
+## Share Links
+
+An agent owner or a Tenant Admin can share one activation as a link
+(`/share/<secret>`). The visitor signs in, but may have no role in the tenant,
+so share routes work differently from every other route.
+
+- **Managing a share** (`/api/agent-activations/[activationId]/share` and
+  `.../share/reset`) uses `withTenantFromSession` plus
+  `assertCanManageActivationShare` (`src/lib/auth/share-access.ts`). Only
+  `canEditAll` or an explicit `Owner` grant on the activation's agent passes.
+  Write access or a role default is not enough.
+- **Visiting a share** (`/api/share/[secret]/*`) uses `withShareVisit`
+  (`src/lib/api/with-share.ts`). It requires a session, rejects any `tenantId`,
+  `agentName`, `activationName`, `participantId` or `workflowType` from the
+  browser (query, `x-tenant-id` header, JSON or form body), and asks the platform
+  to resolve the secret for the signed-in email. The tenant, agent and
+  activation come only from that answer, and the participant is always the
+  visitor. A denied or malformed secret is a 404 that names nothing.
+- **The platform re-checks every visit.** Each upstream messaging call carries
+  `X-Share-Secret`, and the platform's admission filter confirms the share is
+  on, the visitor is in its audience, the target matches the share, and the
+  participant is the visitor. The Studio resolve cache (10 seconds) therefore
+  cannot keep a disabled or reset link working.
+- **`X-Enforce-On-Behalf-Of: true`** is sent with every Admin API call that has a
+  request-scoped user (`applyOnBehalfOfHeader` in `src/lib/xians/on-behalf-of.ts`).
+  With it, the platform denies management routes (knowledge, schedules,
+  activations, deployments, agent access, share settings) when that user is not
+  an approved member of the tenant or a SysAdmin. It never grants anything, and a
+  client that does not send it sees no change. This is the backend backstop that
+  keeps a visitor with no tenant role confined to chat.
+- **The email-domain audience trusts the sign-in email.** Deployments that let a
+  tenant use it must require verified email for every enabled provider
+  (see [EMAIL_VERIFICATION.md](./EMAIL_VERIFICATION.md)). Studio does not
+  refuse an unverified email for share links on its own.
+- **Sign-in return.** `/login?callbackUrl=` honours only a share path
+  (`shareCallbackPath` in `src/app/(auth)/login/callback-url.ts`), relative or on
+  the Studio origin. Any other value keeps the usual `/dashboard` behaviour.
+- `/share/*` pages and `/api/share/*` routes send `Referrer-Policy: no-referrer`,
+  `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store`
+  (`next.config.ts`), so the secret does not leak through referrers, search
+  engines or caches.
+
+---
+
 ## Tenant Resolution
 
 The active tenant is **always resolved server-side** from the httpOnly
@@ -279,6 +323,9 @@ still needs review. Run it in CI and before merging any change that adds routes.
 - **`messaging/files/[fileId]`** relies on the backend enforcing tenant isolation on
   stored files and is scoped to the current tenant, but has no per-participant
   ownership check. Enforcing per-participant access requires backend support.
+  The share-link file route (`/api/share/[secret]/files/[fileId]`) does have one:
+  the platform serves the file only when it belongs to the visitor's own
+  conversation.
 - **HITL `participantId` must equal the task owner.** Temporal UserIds (`heartbeat`,
   `system`, `worker`, `temporal`) are not owners. When Xians stored a person on
   `taskOwner` / `participantId`, that person is the assignee. When it left the

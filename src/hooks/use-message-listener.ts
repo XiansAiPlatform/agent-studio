@@ -18,6 +18,11 @@ export interface UseMessageListenerParams {
    * the stream was down are never replayed, so callers must backfill from history.
    */
   onReconnect?: () => void;
+  /**
+   * SSE route to connect to. A share route already knows its agent and
+   * activation, so with a custom path only the heartbeat is sent.
+   */
+  listenPath?: string;
 }
 
 export interface UseMessageListenerReturn {
@@ -65,11 +70,12 @@ export function useMessageListener(
     onConnect,
     onDisconnect,
     onReconnect,
+    listenPath,
   } = params;
 
   // Connection outcomes are tracked per parameter set rather than as plain
   // booleans, so switching agent/activation implicitly clears stale state.
-  const connectionKey = `${tenantId}|${agentName}|${activationName}|${workflowType}`;
+  const connectionKey = `${listenPath ?? ''}|${tenantId}|${agentName}|${activationName}|${workflowType}`;
 
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -170,7 +176,7 @@ export function useMessageListener(
 
   const connect = useCallback(() => {
     // Validate required parameters
-    if (!tenantId || !agentName || !activationName || !workflowType) {
+    if (!listenPath && (!tenantId || !agentName || !activationName || !workflowType)) {
       console.log('[SSE] Missing required parameters:', { tenantId, agentName, activationName, workflowType });
       return;
     }
@@ -199,16 +205,19 @@ export function useMessageListener(
     try {
       // Build query parameters
       // participantId is now obtained from session on the backend for security
-      const queryParams = new URLSearchParams({
-        agentName,
-        activationName,
-        heartbeatSeconds: String(HEARTBEAT_SECONDS),
-        workflowType,
-      });
+      const queryParams = listenPath
+        ? new URLSearchParams({ heartbeatSeconds: String(HEARTBEAT_SECONDS) })
+        : new URLSearchParams({
+            agentName: agentName!,
+            activationName: activationName!,
+            heartbeatSeconds: String(HEARTBEAT_SECONDS),
+            workflowType: workflowType!,
+          });
 
-      const url = `/api/messaging/listen?${queryParams.toString()}`;
+      const url = `${listenPath ?? '/api/messaging/listen'}?${queryParams.toString()}`;
       
-      console.log('[SSE] Attempting to connect to:', url);
+      // A share listen path carries the share secret, so it is not logged.
+      console.log('[SSE] Attempting to connect to:', listenPath ? 'share stream' : url);
 
       lastEventAtRef.current = Date.now();
       lastConnectAttemptAtRef.current = Date.now();
@@ -294,7 +303,7 @@ export function useMessageListener(
           readyState,
           readyStateText: readyState === 0 ? 'CONNECTING' : readyState === 1 ? 'OPEN' : 'CLOSED',
           wasConnected,
-          url,
+          url: listenPath ? 'share stream' : url,
         });
 
         // A drop after a healthy stream is usually a transient network/proxy issue.
@@ -332,6 +341,7 @@ export function useMessageListener(
     agentName,
     activationName,
     workflowType,
+    listenPath,
     connectionKey,
     enabled,
     disconnect,

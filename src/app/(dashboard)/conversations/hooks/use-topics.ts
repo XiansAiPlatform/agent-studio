@@ -4,6 +4,7 @@ import { XiansTopicsResponse } from '@/lib/xians/types';
 import { showErrorToast } from '@/lib/utils/error-handler';
 import { isNoConversationalCapabilityError } from '@/lib/xians/conversational-capability';
 import { appendViewAsParticipantId } from '@/lib/messaging/client-query';
+import { mapXiansTopics } from '../utils';
 
 interface UseTopicsParams {
   tenantId: string | null;
@@ -94,52 +95,7 @@ export function useTopics({
       setTotalPages(calculatedTotalPages);
       setHasMore(data.pagination.hasMore);
       
-      // Map Xians topics to our Topic format
-      const mappedTopics: Topic[] = data.topics.map((topic) => {
-        const isGeneralTopic = topic.scope === null;
-        const topicId = topic.scope ?? 'general-discussions';
-        const topicName = topic.scope ?? 'General Discussions';
-        
-        return {
-          id: topicId,
-          name: topicName,
-          createdAt: topic.lastMessageAt || new Date().toISOString(),
-          status: 'active' as const,
-          messages: [],
-          associatedTasks: [],
-          isDefault: isGeneralTopic,
-          messageCount: topic.messageCount ?? 0,
-          lastMessageAt: topic.lastMessageAt,
-        };
-      });
-
-      // Ensure General Discussions topic exists
-      const hasGeneralTopic = mappedTopics.some(t => t.isDefault);
-      let allTopics = [...mappedTopics];
-      
-      if (!hasGeneralTopic) {
-        const generalTopic: Topic = {
-          id: 'general-discussions',
-          name: 'General Discussions',
-          createdAt: new Date().toISOString(),
-          status: 'active' as const,
-          messages: [],
-          associatedTasks: [],
-          isDefault: true,
-          messageCount: 0,
-          lastMessageAt: undefined,
-        };
-        allTopics = [generalTopic, ...mappedTopics];
-      } else {
-        // Sort to ensure General Discussions is first
-        allTopics = mappedTopics.sort((a, b) => {
-          if (a.isDefault) return -1;
-          if (b.isDefault) return 1;
-          return 0;
-        });
-      }
-      
-      setTopics(allTopics);
+      setTopics(mapXiansTopics(data.topics));
       setResolvedKey(key);
     } catch (error) {
       // Ignore abort errors — do not resolve the key so loading stays true

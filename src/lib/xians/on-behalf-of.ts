@@ -17,6 +17,13 @@ import { AsyncLocalStorage } from 'async_hooks'
 
 export const ON_BEHALF_OF_HEADER = 'X-On-Behalf-Of'
 
+/**
+ * Asks the platform to deny management routes when the `X-On-Behalf-Of` user
+ * has no role in the tenant, so a share-link visitor can only chat. It never
+ * grants anything, and is sent only for an identity bound from a request scope.
+ */
+export const ENFORCE_ON_BEHALF_OF_HEADER = 'X-Enforce-On-Behalf-Of'
+
 const onBehalfOfStore = new AsyncLocalStorage<string>()
 
 /**
@@ -52,17 +59,25 @@ export function getOnBehalfOf(): string | undefined {
  *
  * Any value already on `headers` is discarded first, so attribution can never be
  * spoofed by a call site passing its own header. `fallback` is used only when no
- * request scope is available (e.g. Edge middleware).
+ * request scope is available (e.g. Edge middleware), and it does not opt in.
  */
 export function applyOnBehalfOfHeader(
   headers: Record<string, string>,
   fallback?: string
 ): void {
-  delete headers['x-on-behalf-of']
-  delete headers[ON_BEHALF_OF_HEADER]
+  for (const key of Object.keys(headers)) {
+    const lower = key.toLowerCase()
+    if (lower === 'x-on-behalf-of' || lower === 'x-enforce-on-behalf-of') {
+      delete headers[key]
+    }
+  }
 
-  const userId = getOnBehalfOf() ?? fallback
+  const scoped = getOnBehalfOf()
+  const userId = scoped ?? fallback
   if (userId) {
     headers[ON_BEHALF_OF_HEADER] = userId
+  }
+  if (scoped) {
+    headers[ENFORCE_ON_BEHALF_OF_HEADER] = 'true'
   }
 }

@@ -1064,6 +1064,65 @@ POST /api/agent-activations/support-activation-2/deactivate
 
 ---
 
+#### GET /api/agent-activations/:activationId/share
+
+Read the activation's share link settings.
+
+**Authentication:** Required  
+**Authorization:** Tenant Admin, SysAdmin, or an `Owner` grant on the activation's agent  
+**Tenant Context:** From cookie
+
+**Response:**
+```json
+{
+  "activationId": "activation-456",
+  "agentName": "Support Bot",
+  "activationName": "prod",
+  "audience": "signed-in",
+  "domains": [],
+  "enabled": true,
+  "secret": "k3J9...",
+  "updatedAt": "2026-11-20T10:00:00Z"
+}
+```
+
+`audience` is `signed-in`, `email-domain` or `existing-access`. `secret` is null
+while sharing is off. A 404 means the platform does not support sharing yet.
+
+#### PUT /api/agent-activations/:activationId/share
+
+Save the audience, the domains (for `email-domain`, at most 20) and whether
+sharing is on. Same authorization as the GET. The body is
+`{ "audience": "email-domain", "domains": ["example.com"], "enabled": true }`, and
+the response is the saved share.
+
+#### POST /api/agent-activations/:activationId/share/reset
+
+Issue a new secret. The previous link stops working at once. Same authorization
+as the GET, and the response is the saved share.
+
+---
+
+### Share Link Endpoints
+
+These routes take the secret from the path and need only a signed-in user. The
+tenant, agent, activation and participant come from the platform's answer for
+the secret, so a request that names any of them (`tenantId`, `agentName`,
+`activationName`, `participantId`, `workflowType`, or an `x-tenant-id` header)
+gets a 400. A denied or malformed secret gets a 404 with
+`{ "error": "This link is not available." }`.
+
+| Route | Purpose |
+|-------|---------|
+| `GET /api/share/:secret/topics?page&pageSize` | The visitor's own topics (page size 20 by default, at most 50) |
+| `GET /api/share/:secret/history?page&pageSize&sortOrder&chatOnly&topic` | The visitor's messages in one topic (page size 10 by default, at most 50) |
+| `POST /api/share/:secret/send` | Send `{ text, topic?, requestId? }`, or files with `{ type: "File", data: { files } }` under the same limits as `/api/messaging/send`. 409 when the activation is inactive |
+| `DELETE /api/share/:secret/messages?topic=` | Delete one of the visitor's topics. `topic` is required, and an empty value is the default topic |
+| `GET /api/share/:secret/listen` | SSE stream of the visitor's messages. 409 when the activation is inactive |
+| `GET /api/share/:secret/files/:fileId` | A file from the visitor's own conversation. 404 when it belongs to someone else |
+
+---
+
 ### Messaging Endpoints
 
 #### GET /api/messaging/topics

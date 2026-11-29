@@ -288,6 +288,41 @@ export interface XiansAgentActivation {
   createdBy: string
 }
 
+/** Who may use an activation's share link. The platform stores and checks it. */
+export type ActivationShareAudience = 'signed-in' | 'email-domain' | 'existing-access'
+
+export const ACTIVATION_SHARE_AUDIENCES: readonly ActivationShareAudience[] = [
+  'signed-in',
+  'email-domain',
+  'existing-access',
+]
+
+/** An activation's share as the platform returns it. `secret` is null while sharing is off. */
+export interface ActivationShare {
+  activationId: string
+  agentName: string
+  activationName: string
+  audience: ActivationShareAudience
+  domains: string[]
+  enabled: boolean
+  secret: string | null
+  updatedAt?: string | null
+}
+
+export interface UpdateActivationShareRequest {
+  audience: ActivationShareAudience
+  domains: string[]
+  enabled: boolean
+}
+
+/** A resolved share secret. Studio keeps `tenantId` on the server and never sends it to the browser. */
+export interface ShareResolution {
+  tenantId: string
+  agentName: string
+  activationName: string
+  active: boolean
+}
+
 export interface CreateAgentActivationRequest {
   name: string
   agentName: string

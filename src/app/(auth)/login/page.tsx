@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { authOptions } from "@/app/api/auth/[...nextauth]/route"
 import { SignInForm } from "./sign-in-form"
 import { useTenantProvider } from "@/lib/tenant"
+import { shareCallbackPath } from "./callback-url"
 
 // NextAuth redirects here with ?error=AccessDenied when the signIn callback refuses a user.
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
@@ -12,9 +13,11 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string | string[]; reason?: string | string[] }>
+  searchParams: Promise<{ error?: string | string[]; reason?: string | string[]; callbackUrl?: string | string[] }>
 }) {
-  const { error, reason } = await searchParams
+  const { error, reason, callbackUrl } = await searchParams
+  // A share link works without a tenant, so it skips the tenant check below.
+  const shareReturn = shareCallbackPath(callbackUrl, process.env.NEXTAUTH_URL)
   const authError =
     typeof error === "string"
       ? AUTH_ERROR_MESSAGES[error] ?? null
@@ -24,6 +27,10 @@ export default async function LoginPage({
 
   const session = await getServerSession(authOptions)
   
+  if (session && shareReturn) {
+    redirect(shareReturn)
+  }
+
   if (session) {
     // Determine destination based on tenant access. Note: redirect() throws a
     // NEXT_REDIRECT control-flow signal, so it must be called OUTSIDE the
@@ -50,7 +57,7 @@ export default async function LoginPage({
   
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <SignInForm initialError={authError} />
+      <SignInForm initialError={authError} callbackUrl={shareReturn ?? undefined} />
     </div>
   )
 }
