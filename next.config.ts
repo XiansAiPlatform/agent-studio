@@ -79,6 +79,16 @@ const nextConfig: NextConfig = {
           }
         ],
       },
+      // A share URL carries its secret, so it must not leak through a
+      // referrer, a search index, or a shared cache.
+      ...['/share/:path*', '/api/share/:path*'].map((source) => ({
+        source,
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      })),
     ];
   },
 };

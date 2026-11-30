@@ -32,6 +32,8 @@ interface ChatInterfaceProps {
   ) => void;
   /** Hide input and feedback when admin is viewing another user's thread. */
   readOnly?: boolean;
+  /** Hide feedback only, for visitors who are not tenant members. */
+  disableFeedback?: boolean;
 }
 
 function useSamplePromptClick(
@@ -63,6 +65,7 @@ export function ChatInterface({
   agentInfo,
   onMessageFeedbackSubmitted,
   readOnly = false,
+  disableFeedback = false,
 }: ChatInterfaceProps) {
   const [messageInput, setMessageInput] = useState('');
   const onSamplePromptClick = useSamplePromptClick(setMessageInput, externalInputRef);
@@ -177,8 +180,8 @@ export function ChatInterface({
         messagesEndRef={messagesEndRef}
         agentInfo={agentInfo}
         onSamplePromptClick={onSamplePromptClick}
-        onMessageFeedbackSubmitted={readOnly ? undefined : onMessageFeedbackSubmitted}
-        disableFeedback={readOnly}
+        onMessageFeedbackSubmitted={readOnly || disableFeedback ? undefined : onMessageFeedbackSubmitted}
+        disableFeedback={readOnly || disableFeedback}
       />
 
       {readOnly ? (
