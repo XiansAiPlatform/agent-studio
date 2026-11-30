@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Conversation, Topic, Message } from '@/types/conversation';
 import { XiansMessage } from '@/lib/xians/types';
 import { toast } from 'sonner';
@@ -33,40 +33,74 @@ export function useConversationState({
 }: UseConversationStateParams) {
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
+  const scopeKey = `${agentName}\0${activationName}\0${workflowType}`;
+  const conversationId = `${agentName}-${activationName}-${workflowType}`;
+  // History can arrive before the topic list has created the conversation.
+  // Hold those messages and apply them on the next conversation update.
+  const pendingRef = useRef<{ scopeKey: string; byTopic: Map<string, Message[]> }>({
+    scopeKey: '',
+    byTopic: new Map(),
+  });
+
+  const rememberPending = useCallback((topicId: string, messages: Message[]) => {
+    if (pendingRef.current.scopeKey !== scopeKey) {
+      pendingRef.current = { scopeKey, byTopic: new Map() };
+    }
+    pendingRef.current.byTopic.set(topicId, messages);
+  }, [scopeKey]);
+
+  const overlayPending = useCallback((current: Conversation): Conversation => {
+    const pending = pendingRef.current;
+    if (pending.scopeKey !== scopeKey || pending.byTopic.size === 0 || current.id !== conversationId) {
+      return current;
+    }
+    let changed = false;
+    const topicsWithHistory = current.topics.map((topic) => {
+      const held = pending.byTopic.get(topic.id);
+      if (!held) return topic;
+      const alreadyApplied =
+        held.length === topic.messages.length &&
+        held.every((message, index) => message.id === topic.messages[index]?.id);
+      if (alreadyApplied) return topic;
+      changed = true;
+      return { ...topic, messages: held };
+    });
+    return changed ? { ...current, topics: topicsWithHistory } : current;
+  }, [scopeKey, conversationId]);
 
   // Initialize or replace conversation when topics/activation changes.
   // Only overwrite when: no conversation yet, or activation changed (different agent/activation).
   // When just adding a topic (same activation), the merge effect preserves loaded messages.
   useEffect(() => {
     if (topics.length > 0) {
-      const currentId = `${agentName}-${activationName}-${workflowType}`;
       setConversation((prev) => {
         const isInitializing = !prev;
-        const isActivationChange = prev && prev.id !== currentId;
-        if (isInitializing || isActivationChange) {
-          return {
-            id: currentId,
-            tenantId,
-            user: {
-              id: 'current-user',
-              name: 'You',
-            },
-            agent: {
-              id: agentName,
-              name: agentName,
-              status: 'online',
-              avatar: undefined,
-            },
-            startTime: new Date().toISOString(),
-            lastActivity: new Date().toISOString(),
-            status: 'active',
-            topics,
-          };
-        }
-        return prev;
+        const isActivationChange = prev && prev.id !== conversationId;
+        const base =
+          isInitializing || isActivationChange
+            ? {
+                id: conversationId,
+                tenantId,
+                user: {
+                  id: 'current-user',
+                  name: 'You',
+                },
+                agent: {
+                  id: agentName,
+                  name: agentName,
+                  status: 'online' as const,
+                  avatar: undefined,
+                },
+                startTime: new Date().toISOString(),
+                lastActivity: new Date().toISOString(),
+                status: 'active' as const,
+                topics,
+              }
+            : prev;
+        return base ? overlayPending(base) : base;
       });
     }
-  }, [topics, agentName, activationName, workflowType, tenantId]);
+  }, [topics, agentName, activationName, workflowType, tenantId, conversationId, scopeKey, overlayPending]);
 
   // Update conversation topics when they change.
   // Preserve messages for existing topics - useTopics only has metadata (messages: []),
@@ -80,9 +114,25 @@ export function useConversationState({
         // Preserve messages from previous state; useTopics never stores them.
         return prevTopic ? { ...topic, messages: prevTopic.messages } : topic;
       });
-      return { ...prev, topics: mergedTopics };
+      return overlayPending({ ...prev, topics: mergedTopics });
     });
-  }, [topics]);
+  }, [topics, conversationId, scopeKey, overlayPending]);
+
+  // Drop held history once it is visible, so a later topic refresh cannot
+  // replace messages that arrived after the restore.
+  useEffect(() => {
+    if (!conversation || conversation.id !== conversationId) return;
+    const pending = pendingRef.current;
+    if (pending.scopeKey !== scopeKey) return;
+    for (const topic of conversation.topics) {
+      const held = pending.byTopic.get(topic.id);
+      if (!held) continue;
+      const applied =
+        held.length === topic.messages.length &&
+        held.every((message, index) => message.id === topic.messages[index]?.id);
+      if (applied) pending.byTopic.delete(topic.id);
+    }
+  }, [conversation, conversationId, scopeKey]);
 
   // Clear unread count when topic is selected
   useEffect(() => {
@@ -160,21 +210,21 @@ export function useConversationState({
       onNoConversationalCapability?.();
     }
     setConversation((prev) => {
-      if (!prev) return null;
-
-      const updatedTopics = prev.topics.map((topic) => {
-        if (topic.id === topicId) {
-          return { ...topic, messages };
-        }
-        return topic;
-      });
-
+      const canApply =
+        !!prev && prev.id === conversationId && prev.topics.some((topic) => topic.id === topicId);
+      if (!canApply) {
+        rememberPending(topicId, messages);
+        return prev;
+      }
+      if (pendingRef.current.scopeKey === scopeKey) {
+        pendingRef.current.byTopic.delete(topicId);
+      }
       return {
         ...prev,
-        topics: updatedTopics,
+        topics: prev.topics.map((topic) => (topic.id === topicId ? { ...topic, messages } : topic)),
       };
     });
-  }, [onNoConversationalCapability]);
+  }, [onNoConversationalCapability, conversationId, scopeKey, rememberPending]);
 
   /**
    * Merge fetched history into a topic without dropping messages that only exist
