@@ -25,19 +25,19 @@ export async function assertCanManageActivationShare(
 ): Promise<NextResponse | null> {
   if (!activationId) return validationError('Activation id is required')
 
-  let agentName: string | undefined
-  try {
-    const activation = await createXiansClient().get<{ agentName?: string }>(
-      `/api/v1/admin/tenants/${encodeURIComponent(tenantId)}/agentActivations/${encodeURIComponent(activationId)}`,
-      { headers: { 'X-Tenant-Id': tenantId } }
-    )
-    agentName = activation?.agentName
-  } catch {
-    return forbiddenError('Unable to verify access to this activation.')
-  }
+  const [agentName, access] = await Promise.all([
+    createXiansClient()
+      .get<{ agentName?: string }>(
+        `/api/v1/admin/tenants/${encodeURIComponent(tenantId)}/agentActivations/${encodeURIComponent(activationId)}`,
+        { headers: { 'X-Tenant-Id': tenantId } }
+      )
+      .then(
+        (activation) => activation?.agentName,
+        () => undefined
+      ),
+    resolveAgentEditabilityFor(session?.user?.email, tenantId),
+  ])
   if (!agentName) return forbiddenError('Unable to verify access to this activation.')
-
-  const access = await resolveAgentEditabilityFor(session?.user?.email, tenantId)
   if (mayManageShare(access, agentName)) return null
   return forbiddenError('Only the agent owner or a Tenant Admin can share this activation.')
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MoreHorizontal, SquarePen, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Topic } from '@/types/conversation'
@@ -88,10 +88,14 @@ export function ShareTopicList({
     if (creating) inputRef.current?.focus()
   }, [creating])
 
-  const pinned = topics.filter((t) => t.isDefault)
-  const groups = groupByRecency(
-    topics.filter((t) => !t.isDefault),
-    now
+  const pinned = useMemo(() => topics.filter((t) => t.isDefault), [topics])
+  const groups = useMemo(
+    () =>
+      groupByRecency(
+        topics.filter((t) => !t.isDefault),
+        now
+      ),
+    [topics, now]
   )
 
   const finishCreate = () => {

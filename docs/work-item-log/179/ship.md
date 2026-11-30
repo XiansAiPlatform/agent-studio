@@ -23,6 +23,7 @@ An agent owner or a Tenant Admin can now turn on a share link for one activation
 | Lint on new and changed share files | `npx eslint <share files>` | Clean. The 18 errors left in touched older files (for example `src/app/api/messaging/send/route.ts`, `use-topics.ts`) are the same 18 that exist on `main` |
 | Production build | `npm run build` | Succeeded, and `/share/[secret]` is in the route list |
 | Share page restyle, collapsible conversation list and sign-out, 2026-11-29 | `npx vitest run`, `npx tsc --noEmit`, `npx eslint src/app/share/[secret]`, `npm run check:auth` | 74 files, 572 tests passed, including the new `share-topic-list.test.tsx` and `share-chat.test.tsx` and a cookie case in `share-page.test.tsx`. Typecheck, lint and the route-auth check are clean. Not yet checked in a browser |
+| PR review round 1 fixes, 2026-11-30 | `npx vitest run`, `npx tsc --noEmit`, `npx eslint` on the changed share files, `npm run check:auth` | 74 files, 578 tests passed, including the new delete, send, refused send, new chat topic and inactive tests. Typecheck, lint and the route-auth check are clean |
 | Cross-repo manual run | not run yet | Studio against the XiansAi.Server branch end to end, including the return visit for AC15, is still to do |
 | Lighthouse for AC16 | not run yet | Needs a running deployment with the server branch |
 
@@ -90,42 +91,15 @@ Done well: the tenant id still never reaches the browser, because `ShareChat` ge
 <!-- Signing this gate is the developer's consent to exactly this. The agent stages these files, commits with this
      message, pushes the branch and opens or updates the PR with this title and body. Each file in backticks, one
      per bullet; a folder ends with "/"; a bullet starting "Excluded" lists what stays out. -->
-**Commit message:** `feat: share an activation as a link and add the share page #179`
+The first hand-off was committed as `78328bc` and opened as [agent-studio#181](https://github.com/XiansAiPlatform/agent-studio/pull/181). This hand-off adds the PR review round 1 fixes from `pr-review.md` on the same branch and updates that PR.
+
+**Commit message:** `fix: answer PR review round 1 for share links #179`
 
 **Files:**
-- `docs/architecture/API_CONTRACT.md`
-- `docs/auth/EMAIL_VERIFICATION.md`
-- `docs/auth/authorization-model.md`
-- `middleware.ts`
-- `next.config.ts`
-- `scripts/check-route-auth.mjs`
-- `src/app/(auth)/login/callback-url.test.ts`
-- `src/app/(auth)/login/callback-url.ts`
-- `src/app/(auth)/login/login-page.test.tsx`
-- `src/app/(auth)/login/page.tsx`
-- `src/app/(auth)/login/sign-in-form.tsx`
-- `src/app/(dashboard)/agents/running/components/agent-actions-slider.tsx`
-- `src/app/(dashboard)/agents/running/components/agent-share-panel.test.tsx`
-- `src/app/(dashboard)/agents/running/components/agent-share-panel.tsx`
-- `src/app/(dashboard)/agents/running/page.tsx`
-- `src/app/(dashboard)/agents/running/types.ts`
-- `src/app/(dashboard)/conversations/hooks/use-topics.ts`
-- `src/app/(dashboard)/conversations/utils/index.ts`
-- `src/app/api/agent-activations/[activationId]/share/`
-- `src/app/api/messaging/send/route.ts`
-- `src/app/api/share/`
 - `src/app/share/`
-- `src/components/features/conversations/chat-interface.tsx`
-- `src/hooks/use-message-listener.ts`
-- `src/lib/api/message-files.ts`
 - `src/lib/api/with-share.ts`
-- `src/lib/auth/agent-edit-policy.ts`
 - `src/lib/auth/share-access.test.ts`
 - `src/lib/auth/share-access.ts`
-- `src/lib/xians/agents.ts`
-- `src/lib/xians/on-behalf-of.test.ts`
-- `src/lib/xians/on-behalf-of.ts`
-- `src/lib/xians/types.ts`
 - `docs/work-item-log/179/`
 
 **PR title:** `feat: share an agent as a sharable URL #179`
@@ -137,7 +111,7 @@ An agent owner or a Tenant Admin opens Share on a running activation, turns the 
 
 A visitor opens `/share/<secret>`, signs in if needed and comes straight back. The page shows only their own topics with that one agent. They can send messages and files, create topics and delete their own. If the activation is inactive, the page says the agent is not available. The visitor routes under `/api/share/[secret]/` reject any tenant, agent, activation or participant from the browser, resolve the secret on the platform for the signed-in email, and send `X-Share-Secret` on every messaging call so the platform re-checks the share each time. The visitor's access token is never forwarded to the agent. Studio also now sends `X-Enforce-On-Behalf-Of: true` for request-scoped calls, so the platform turns away management calls for a user with no role in the tenant. `/share` pages send no referrer, are not indexed and are not cached.
 
-Tested with typecheck, 564 unit tests, the route-auth check, lint on the new files and a production build. Please look first at `src/lib/api/with-share.ts`, `src/app/(auth)/login/callback-url.ts` and `src/lib/xians/on-behalf-of.ts`.
+Tested with typecheck, 578 unit tests, the route-auth check, lint on the new files and a production build. The share page lists conversations as plain text grouped by recency, the list collapses on desktop, and the account menu has Sign out, which returns to the same link. Please look first at `src/lib/api/with-share.ts`, `src/app/(auth)/login/callback-url.ts` and `src/lib/xians/on-behalf-of.ts`.
 
 ## Developer notes
 <!-- The developer writes here. The agent reads it when the file changes, answers in the file, and requests

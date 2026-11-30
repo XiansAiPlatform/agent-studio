@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useState, type ComponentProps } from 'react'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Topic } from '@/types/conversation'
 import { ShareTopicList } from './share-topic-list'
 
@@ -62,6 +62,18 @@ describe('ShareTopicList', () => {
     render(<List topics={TOPICS} selectedTopicId="General" onSelectTopic={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull()
+  })
+
+  it('deletes a chat only after confirming', async () => {
+    const onDelete = vi.fn().mockResolvedValue(undefined)
+    render(<List topics={TOPICS} selectedTopicId="General" onSelectTopic={vi.fn()} onDeleteTopic={onDelete} />)
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Actions for Just now' }), { button: 0, ctrlKey: false })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    expect(onDelete).not.toHaveBeenCalled()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith('Just now'))
   })
 
   it('marks unread chats and selects on click', () => {

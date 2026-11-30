@@ -182,7 +182,9 @@ export function withShareVisit<P extends { secret: string } = { secret: string }
         return handler(request, { session, visitor, secret: params.secret, share, params, json: steering.json })
       })
     } catch (error) {
-      console.error('[withShareVisit] Error:', error)
+      // Message and status only: an upstream error body may echo the visitor or the tenant.
+      const status = (error as { status?: number })?.status
+      console.error('[withShareVisit] Error:', error instanceof Error ? error.message : 'unknown error', status ?? '')
       return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
     }
   }

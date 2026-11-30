@@ -38,3 +38,11 @@ The developer agreed to a collapsible conversation list and added: "also we need
 On desktop the panel button in the header now collapses and reopens the list. The choice is kept in a `share-sidebar` cookie scoped to `/share`, which the server reads so the first render already matches (`src/app/share/[secret]/page.tsx`, `share-config.ts`). Below the `md` breakpoint the same button still opens the drawer. A New chat icon in the header shows when the list is hidden and opens it with the name field ready.
 
 The header's right side is now an account menu with the visitor's email and Sign out. Sign out returns to the same share link, so the visitor goes through sign-in and lands back on the chat, possibly as another account. New tests are in `share-chat.test.tsx` and `share-page.test.tsx`, and the full suite passes with 572 tests.
+
+## 2026-11-30 04:22 PR review round 1 answered
+
+The developer asked: "check the review comments posted on github for both prs and fix what is appropriate to fix". All seven open threads on agent-studio#181 are in `pr-review.md` with a proposed decision.
+
+Six are fixed. The share-management gate reads the activation and the user's access in parallel. `withShareVisit` logs only the error message and status. The topic grouping is memoized. New tests cover deleting a chat after confirmation, a role-default writer with no explicit level, and `ShareChat` sending, a refused send, a new chat's first message with its topic, and an inactive activation. The last closes the deferral from ship.md Round 2.
+
+S1 (rate limiting the resolve path) is proposed as a follow-up issue, because the platform's Admin API has no limiter and sees all Studio calls from one address, so the limit would be a new Studio 429 behaviour. The full suite passes with 578 tests.

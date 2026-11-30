@@ -58,9 +58,17 @@ describe('assertCanManageActivationShare', () => {
 
   it('denies when the activation cannot be read', async () => {
     createXiansClient.mockReturnValue(mockXiansClient({ get: vi.fn().mockRejectedValue(new Error('404')) }))
+    resolveAgentEditabilityFor.mockResolvedValue({ canEditAll: true, roleDefaultWrite: false, levels: {} })
     const res = await assertCanManageActivationShare(session, 'tenant-a', 'act-1')
     expect(res?.status).toBe(403)
-    expect(resolveAgentEditabilityFor).not.toHaveBeenCalled()
+  })
+
+  it('denies a role-default writer with no explicit level', async () => {
+    stubActivation('Bot')
+    resolveAgentEditabilityFor.mockResolvedValue({ canEditAll: false, roleDefaultWrite: true, levels: {} })
+
+    const res = await assertCanManageActivationShare(session, 'tenant-a', 'act-1')
+    expect(res?.status).toBe(403)
   })
 
   it('requires an activation id', async () => {
