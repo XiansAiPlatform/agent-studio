@@ -39,3 +39,15 @@ export function claimTopicHistoryLoad(
     token: requestToken,
   };
 }
+
+/** Mark topics as not loaded, so the next time one is selected its first page is fetched again. */
+export function forgetTopicHistoryLoad(
+  state: HistoryLoadState,
+  topicIds: string[]
+): HistoryLoadState {
+  const loadedTopicIds = new Set(state.loadedTopicIds);
+  for (const topicId of topicIds) {
+    loadedTopicIds.delete(topicId);
+  }
+  return { ...state, loadedTopicIds };
+}

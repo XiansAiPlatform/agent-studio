@@ -15,6 +15,8 @@ Opening an agent conversation now keeps the history page when it arrives before 
 | Regression before the fix | `npx vitest run src/app/(dashboard)/conversations/utils/history-load.test.ts src/app/(dashboard)/conversations/hooks/use-conversation-state.test.tsx src/components/features/conversations/messages-area.test.tsx` | Failed, as expected. The history helper was missing, the hook left the topic empty, and the load-earlier button was absent when the thread was empty. The short-history case already passed. |
 | Regression after the fix | `npx vitest run "src/app/(dashboard)/conversations" "src/components/features/conversations"` | 7 files, 20 tests passed |
 | Typecheck | `npx tsc --noEmit --pretty false --incremental false` | Clean |
+| Round 2 regression before the fix | `npx vitest run src/app/(dashboard)/conversations/utils/history-load.test.ts` | Failed, as expected, because there was no way to mark a topic as not loaded |
+| Round 2 after the fix | `npx vitest run "src/app/(dashboard)/conversations" "src/components/features/conversations"`, `npx tsc --noEmit`, `npx eslint` on the history helper files | 7 files, 21 tests passed. Typecheck and lint are clean |
 
 Diff shown to the developer on: 2026-11-30
 
@@ -36,17 +38,31 @@ Done well: a response from a previous activation, or an older fetch of the same 
 **Log check:** no secrets or personal data in the log folder.
 **Scope check:** the diff matches the plan. The per-topic generation on the conversation page is the stale-response check named in the Tests risk row. Share chat's own loader is unchanged. The shared button now shows when another page exists even if the visible list is empty, which the impact table already called out.
 
+### Round 2, 2026-11-30
+**Verdict:** pass
+
+| Lens | Finding | Severity | Resolution |
+|---|---|---|---|
+| Code quality | Deleting the open topic cleared the cached General Discussions history so it would be fetched again (`page.tsx:544`). The fetch effect now decides from its own loaded-topic record, which still listed General Discussions, so no fetch ran. The messages stayed on screen, but "Load earlier messages" disappeared and scrolling up did nothing. | medium | Fixed. `forgetTopicHistoryLoad` (`history-load.ts`) clears the deleted topic, and General Discussions when the page switches there, from that record. The delete handler also moves each topic's request counter forward so a reply still in flight for it is ignored. Test: "fetches General Discussions again after a topic delete forgets it". |
+| Tests | AC5 is covered by the scope-claim helper test, not by the page effect, so a page that stopped calling the helper would not be caught. | low | Accepted. The page has no render harness, and the helper holds all of the decision. |
+| Code quality | "Load earlier messages" can now appear on an empty thread above "Start a conversation by typing a message below". With the hook fix this state should be rare, and clicking still restores the first page from the cache. | low | Accepted as a fallback. |
+| Code quality | `signoff.log` records the ship approval twice with the same time and hash. | low | Left as it is. The file is written only by the approval step, so the developer should check whether the approval ran twice. |
+| Performance | Clean. Forgetting a topic is a small set copy, done only on delete. | none | N/A |
+| Security and tenancy | Clean. No request or scope change. | none | N/A |
+| Temporal | Not applicable. Studio runs no workflows. | none | N/A |
+
+Done well: the fix keeps one source of truth for "already loaded" and does not go back to reading the stale `messageStates` snapshot that caused the activation-switch bug.
+
+**Log check:** no secrets or personal data in the log folder.
+**Scope check:** the diff stays inside the plan. Round 1 was written straight after implementing and missed the delete path, and Round 2 covers it.
+
 ## Hand-off
-**Commit message:** `fix: show conversation history when the page opens #182`
+**Commit message:** `fix: refetch General Discussions after a topic delete #182`
 
 **Files:**
 - `src/app/(dashboard)/conversations/[agentName]/[activationName]/page.tsx`
-- `src/app/(dashboard)/conversations/hooks/use-conversation-state.ts`
-- `src/app/(dashboard)/conversations/hooks/use-conversation-state.test.tsx`
 - `src/app/(dashboard)/conversations/utils/history-load.ts`
 - `src/app/(dashboard)/conversations/utils/history-load.test.ts`
-- `src/components/features/conversations/messages-area.tsx`
-- `src/components/features/conversations/messages-area.test.tsx`
 - `docs/work-item-log/182/`
 
 **PR title:** `fix: show conversation history when the page opens #182`
@@ -58,6 +74,7 @@ Test plan:
 - Hook test: history applied after the topic list arrives, then a new message is appended
 - Message list: the load-earlier button shows on an empty thread when another page exists, and stays hidden for a short history
 - Scope claim: the same topic is fetched again after the activation changes
+- Topic delete: General Discussions is fetched again after the open topic is deleted, so its "Load earlier messages" button comes back
 - Manual: open a conversation that already has history and confirm the latest messages and, when there is more than one page, "Load earlier messages" are visible before sending anything
 
 ## Developer notes

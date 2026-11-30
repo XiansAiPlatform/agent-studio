@@ -7,3 +7,7 @@ unchanged go here too.
 ## 2026-11-30 12:06 Restore history that arrives before the conversation exists
 
 (no details)
+
+## 2026-11-30 12:21 Round 2: refetch General Discussions after a topic delete
+
+(no details)

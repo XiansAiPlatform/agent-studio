@@ -17,7 +17,11 @@ import {
   mergeMessagesById,
   sanitizeTopicDisplayName,
 } from '../../utils';
-import { claimTopicHistoryLoad, type HistoryLoadState } from '../../utils/history-load';
+import {
+  claimTopicHistoryLoad,
+  forgetTopicHistoryLoad,
+  type HistoryLoadState,
+} from '../../utils/history-load';
 import { MessageStatesMap, TopicMessageState } from '../../types';
 import type { FileUploadPayload } from '@/components/features/conversations';
 import { AgentActivationSelector } from '@/components/features/conversations';
@@ -534,6 +538,16 @@ function ConversationContent() {
 
       if (!response.ok) {
         throw new Error('Failed to delete topic messages');
+      }
+
+      // The fetch effect decides from historyLoadRef, not messageStates, so clearing
+      // a topic's cached state alone would not refetch it.
+      const forgottenTopicIds =
+        selectedTopicId === topicId ? [topicId, 'general-discussions'] : [topicId];
+      historyLoadRef.current = forgetTopicHistoryLoad(historyLoadRef.current, forgottenTopicIds);
+      for (const forgottenId of forgottenTopicIds) {
+        const generations = topicFetchGenRef.current;
+        generations.set(forgottenId, (generations.get(forgottenId) ?? 0) + 1);
       }
 
       // Clear messages from state for the deleted topic

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { claimTopicHistoryLoad, type HistoryLoadState } from './history-load'
+import {
+  claimTopicHistoryLoad,
+  forgetTopicHistoryLoad,
+  type HistoryLoadState,
+} from './history-load'
 
 const empty = (): HistoryLoadState => ({
   scope: '',
@@ -23,5 +27,17 @@ describe('claimTopicHistoryLoad', () => {
     )
     expect(switched.fetch).toBe(true)
     expect(switched.token).not.toBe(first.token)
+  })
+
+  it('fetches General Discussions again after a topic delete forgets it', () => {
+    const scope = 'tenant|agent|act-a|wf|'
+    const general = claimTopicHistoryLoad(empty(), scope, 'general-discussions', false)
+    const billing = claimTopicHistoryLoad(general.state, scope, 'billing', false)
+
+    const forgotten = forgetTopicHistoryLoad(billing.state, ['billing', 'general-discussions'])
+    const reopened = claimTopicHistoryLoad(forgotten, scope, 'general-discussions', false)
+
+    expect(reopened.fetch).toBe(true)
+    expect(reopened.token).toBe(general.token)
   })
 })
