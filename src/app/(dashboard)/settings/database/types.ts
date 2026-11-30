@@ -55,35 +55,10 @@ export interface DateRange {
   endDate: string;
 }
 
-export const DATE_RANGES: DateRange[] = [
-  {
-    label: 'Last 7 days',
-    value: '7d',
-    startDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-    endDate: new Date().toISOString(),
-  },
-  {
-    label: 'Last 30 days',
-    value: '30d',
-    startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-    endDate: new Date().toISOString(),
-  },
-  {
-    label: 'Last 3 months',
-    value: '3m',
-    startDate: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(),
-    endDate: new Date().toISOString(),
-  },
-  {
-    label: 'Last 6 months',
-    value: '6m',
-    startDate: new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString(),
-    endDate: new Date().toISOString(),
-  },
-  {
-    label: 'Last 12 months',
-    value: '12m',
-    startDate: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString(),
-    endDate: new Date().toISOString(),
-  },
-];
+export const DATE_RANGE_PRESETS = [
+  { label: 'Last 7 days', value: '7d', days: 7 },
+  { label: 'Last 30 days', value: '30d', days: 30 },
+  { label: 'Last 3 months', value: '3m', days: 90 },
+  { label: 'Last 6 months', value: '6m', days: 180 },
+  { label: 'Last 12 months', value: '12m', days: 365 },
+] as const;

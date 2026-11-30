@@ -1,4 +1,48 @@
-import { type DataRecord } from './types';
+import { DATE_RANGE_PRESETS, type DataRecord, type DateRange } from './types';
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** Longest span the document API accepts (AdminDataService.MaxDateRangeDays). */
+export const MAX_DATE_RANGE_DAYS = 365;
+export const MAX_DATE_RANGE_MS = MAX_DATE_RANGE_DAYS * MS_PER_DAY;
+
+/**
+ * Build a preset from one clock reading so the span is exact.
+ * An unknown value falls back to the full year, which is the screen default.
+ */
+export function dateRangeFromPreset(value: string, now = Date.now()): DateRange {
+  const preset =
+    DATE_RANGE_PRESETS.find((range) => range.value === value) ??
+    DATE_RANGE_PRESETS[DATE_RANGE_PRESETS.length - 1];
+  return {
+    label: preset.label,
+    value: preset.value,
+    startDate: new Date(now - preset.days * MS_PER_DAY).toISOString(),
+    endDate: new Date(now).toISOString(),
+  };
+}
+
+/**
+ * Move the end up to `now` when it is behind. If that would pass 365 days,
+ * move the start forward by the same amount. The inputs are left unchanged.
+ */
+export function extendRangeToNow(
+  startIso: string,
+  endIso: string,
+  now = Date.now()
+): { startDate: string; endDate: string } {
+  const start = new Date(startIso).getTime();
+  const end = new Date(endIso).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end)) {
+    return { startDate: startIso, endDate: endIso };
+  }
+  const nextEnd = Math.max(end, now);
+  const nextStart = Math.max(start, nextEnd - MAX_DATE_RANGE_MS);
+  return {
+    startDate: new Date(nextStart).toISOString(),
+    endDate: new Date(nextEnd).toISOString(),
+  };
+}
 
 /**
  * Format ISO date string for HTML date input (YYYY-MM-DD)

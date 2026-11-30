@@ -4,14 +4,14 @@ import { useState, useCallback } from 'react';
 import { useDataSchema } from './use-data-schema';
 import { useDataRecords } from './use-data-records';
 import {
-  DATE_RANGES,
+  DATE_RANGE_PRESETS,
   type DateRange,
   type DataSchemaResponse,
   type DataResponse,
   type CreateDataRecordInput,
   type UpdateDataRecordInput,
 } from '../types';
-import { formatDateFromInput, toDataRecord } from '../utils';
+import { dateRangeFromPreset, extendRangeToNow, formatDateFromInput, toDataRecord } from '../utils';
 import { showToast } from '@/lib/toast';
 import { useTenant } from '@/hooks/use-tenant';
 
@@ -66,9 +66,9 @@ export function useDatabasePage({
   activationName,
 }: UseDatabasePageParams): UseDatabasePageReturn {
   const { currentTenantId, isLoading: tenantLoading } = useTenant();
-  const [selectedDateRange, setSelectedDateRange] = useState(DATE_RANGES[4]);
-  const [customStartDate, setCustomStartDate] = useState(DATE_RANGES[4].startDate);
-  const [customEndDate, setCustomEndDate] = useState(DATE_RANGES[4].endDate);
+  const [selectedDateRange, setSelectedDateRange] = useState(() => dateRangeFromPreset('12m'));
+  const [customStartDate, setCustomStartDate] = useState(() => selectedDateRange.startDate);
+  const [customEndDate, setCustomEndDate] = useState(() => selectedDateRange.endDate);
   const [selectedDataType, setSelectedDataType] = useState<string | null>(null);
   const [expandedRecords, setExpandedRecords] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(0);
@@ -117,21 +117,23 @@ export function useDatabasePage({
   // Schema + records. Only for mutations that can change the type list
   // (create, delete type, delete record). Updates patch the list from the PUT body.
   const refetchAll = useCallback(() => {
-    const now = new Date().toISOString();
-    if (new Date(customEndDate).getTime() < Date.now()) {
-      setCustomEndDate(now);
+    const next = extendRangeToNow(customStartDate, customEndDate);
+    if (next.startDate !== customStartDate) {
+      setCustomStartDate(next.startDate);
+    }
+    if (next.endDate !== customEndDate) {
+      setCustomEndDate(next.endDate);
     }
     setRefreshNonce((n) => n + 1);
-  }, [customEndDate]);
+  }, [customStartDate, customEndDate]);
 
   const handleDateRangeChange = useCallback((value: string) => {
-    const range = DATE_RANGES.find((r) => r.value === value);
-    if (range) {
-      setSelectedDateRange(range);
-      setCustomStartDate(range.startDate);
-      setCustomEndDate(range.endDate);
-      setSelectedDataType(null);
-    }
+    if (!DATE_RANGE_PRESETS.some((range) => range.value === value)) return;
+    const range = dateRangeFromPreset(value);
+    setSelectedDateRange(range);
+    setCustomStartDate(range.startDate);
+    setCustomEndDate(range.endDate);
+    setSelectedDataType(null);
   }, []);
 
   const handleCustomDateChange = useCallback((startDate: string, endDate: string) => {
