@@ -17,6 +17,7 @@ import {
   mergeMessagesById,
   sanitizeTopicDisplayName,
 } from '../../utils';
+import { claimTopicHistoryLoad, type HistoryLoadState } from '../../utils/history-load';
 import { MessageStatesMap, TopicMessageState } from '../../types';
 import type { FileUploadPayload } from '@/components/features/conversations';
 import { AgentActivationSelector } from '@/components/features/conversations';
@@ -84,6 +85,12 @@ function ConversationContent() {
   // Ref for chat input to focus after topic creation or activation change
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const hasAutoFocusedRef = useRef(false);
+  const historyLoadRef = useRef<HistoryLoadState>({
+    scope: '',
+    loadedTopicIds: new Set(),
+    requestToken: 0,
+  });
+  const topicFetchGenRef = useRef(new Map<string, number>());
   // Incrementing this triggers the auto-focus effect even when selectedTopicId hasn't changed
   const [focusTrigger, setFocusTrigger] = useState(0);
   const [agentInfo, setAgentInfo] = useState<{
@@ -644,6 +651,8 @@ function ConversationContent() {
     hasAutoFocusedRef.current = false;
   }, [agentName, activationName, topicParam]);
 
+  const historyScope = `${currentTenantId ?? ''}|${agentName}|${activationName}|${activeWorkflowType ?? ''}|${viewAsParticipantId ?? ''}`;
+
   // Fetch messages for selected topic
   useEffect(() => {
     const fetchMessages = async () => {
@@ -651,21 +660,36 @@ function ConversationContent() {
         return;
       }
 
-      const isTopicJustDeleted =
+      const isTopicJustDeleted = Boolean(
         topicDeletedEvent &&
         topicDeletedEvent.agentName === agentName &&
         topicDeletedEvent.activationName === activationName &&
-        topicDeletedEvent.topicId === selectedTopicId;
+        topicDeletedEvent.topicId === selectedTopicId
+      );
 
-      // Skip if already loading (unless we need to refetch due to topic delete)
-      if (!isTopicJustDeleted && messageStates[selectedTopicId]?.isLoading) {
+      // messageStates is a snapshot from the render that started this effect, so a
+      // workflow change can clear it after this check and still skip the fetch.
+      // The scope claim forgets the previous activation before that happens.
+      const previousToken = historyLoadRef.current.requestToken;
+      const claim = claimTopicHistoryLoad(
+        historyLoadRef.current,
+        historyScope,
+        selectedTopicId,
+        isTopicJustDeleted
+      );
+      historyLoadRef.current = claim.state;
+      if (claim.token !== previousToken) {
+        topicFetchGenRef.current = new Map();
+      }
+      if (!claim.fetch) {
         return;
       }
-
-      // Skip if we've already attempted to fetch for this topic (unless topic was just deleted)
-      if (!isTopicJustDeleted && messageStates[selectedTopicId] !== undefined) {
-        return;
-      }
+      const requestToken = claim.token;
+      const generation = (topicFetchGenRef.current.get(selectedTopicId) ?? 0) + 1;
+      topicFetchGenRef.current.set(selectedTopicId, generation);
+      const stillCurrent = () =>
+        requestToken === historyLoadRef.current.requestToken &&
+        topicFetchGenRef.current.get(selectedTopicId) === generation;
 
       if (isTopicJustDeleted) {
         // Clear cached messages and update UI immediately
@@ -721,6 +745,10 @@ function ConversationContent() {
           .map((row: XiansMessage) => mapXiansMessageToMessage(row))
           .reverse();
 
+        if (!stillCurrent()) {
+          return;
+        }
+
         setMessageStates(prev => ({
           ...prev,
           [selectedTopicId]: {
@@ -736,6 +764,9 @@ function ConversationContent() {
 
         console.log(`[ConversationPage] Loaded ${messages.length} messages for topic:`, selectedTopicId);
       } catch (error) {
+        if (!stillCurrent()) {
+          return;
+        }
         console.error('[ConversationPage] Error fetching messages:', error);
         showErrorToast(error, 'Failed to load messages');
         setMessageStates(prev => ({
@@ -752,7 +783,7 @@ function ConversationContent() {
     };
     
     fetchMessages();
-  }, [currentTenantId, agentName, activationName, activeWorkflowType, selectedTopicId, session?.user?.email, updateTopicMessages, topicDeletedEvent, viewAsParticipantId]);
+  }, [currentTenantId, agentName, activationName, activeWorkflowType, historyScope, selectedTopicId, session?.user?.email, updateTopicMessages, topicDeletedEvent, viewAsParticipantId]);
 
   // Handle sending messages
   // Note: we intentionally do not gate on `session.user.email` here. After a period

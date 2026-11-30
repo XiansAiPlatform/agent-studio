@@ -91,7 +91,7 @@ export function MessagesArea({
               </div>
             )}
 
-            {!isLoadingMoreMessages && hasMoreMessages && messages.length > 0 && (
+            {!isLoadingMoreMessages && hasMoreMessages && (
               <div className="flex items-center justify-center py-4">
                 <Button
                   variant="ghost"
