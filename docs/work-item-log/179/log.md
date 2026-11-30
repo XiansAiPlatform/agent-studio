@@ -46,3 +46,7 @@ The developer asked: "check the review comments posted on github for both prs an
 Six are fixed. The share-management gate reads the activation and the user's access in parallel. `withShareVisit` logs only the error message and status. The topic grouping is memoized. New tests cover deleting a chat after confirmation, a role-default writer with no explicit level, and `ShareChat` sending, a refused send, a new chat's first message with its topic, and an inactive activation. The last closes the deferral from ship.md Round 2.
 
 S1 (rate limiting the resolve path) is proposed as a follow-up issue, because the platform's Admin API has no limiter and sees all Studio calls from one address, so the limit would be a new Studio 429 behaviour. The full suite passes with 578 tests.
+
+## 2026-11-30 08:28 Review round 1 shipped
+
+The ship sign-off covered the review round 1 fixes. They are committed as 3058c28, pushed, and agent-studio#181 is updated. All seven review threads are replied to with the reasons recorded in pr-review.md and resolved.
