@@ -26,6 +26,8 @@ import { AgentDeactivateDialog } from './components/agent-deactivate-dialog';
 import { AgentReactivateDialog } from './components/agent-reactivate-dialog';
 import { AgentRedeployDialog } from './components/agent-redeploy-dialog';
 import { ConfigurePanel } from './components/agent-slider-panels';
+import { SharePanel } from './components/agent-share-panel';
+import { mayManageShare } from '@/lib/auth/agent-edit-policy';
 import { EmptyState } from './components/empty-state';
 
 /**
@@ -103,6 +105,8 @@ function AgentsPageContent() {
   const editableAgents = useEditableAgents();
   const selectedAgentEditable =
     !!selectedAgent && canEditAgent(editableAgents, selectedAgent.template);
+  const selectedAgentShareable =
+    !!selectedAgent && mayManageShare(editableAgents, selectedAgent.template);
   const [newlyCreatedId, setNewlyCreatedId] = useState<string | null>(null);
   const [showUndeployDialog, setShowUndeployDialog] = useState(false);
   const [agentToUndeploy, setAgentToUndeploy] = useState<Agent | null>(null);
@@ -759,7 +763,11 @@ function AgentsPageContent() {
             onRedeployClick={() => handleRedeployClick(selectedAgent)}
             onUndeployClick={() => handleUndeployClick(selectedAgent)}
             canEdit={selectedAgentEditable}
+            canShare={selectedAgentShareable}
           />
+        )}
+        {selectedAgent && sliderType === 'share' && selectedAgentShareable && (
+          <SharePanel agent={selectedAgent} />
         )}
         {selectedAgent && sliderType === 'configure' && selectedAgentEditable && (
           <ConfigurePanel 

@@ -11,7 +11,14 @@ import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import type { ClientSafeProvider } from "next-auth/react"
 
-export function SignInForm({ initialError = null }: { initialError?: string | null }) {
+export function SignInForm({
+  initialError = null,
+  callbackUrl = '/dashboard',
+}: {
+  initialError?: string | null
+  /** Where to land after sign-in. The login page passes only a vetted `/share/` path. */
+  callbackUrl?: string
+}) {
   const [isLoading, setIsLoading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(initialError)
   const [isOnline, setIsOnline] = useState(true)
@@ -64,7 +71,7 @@ export function SignInForm({ initialError = null }: { initialError?: string | nu
 
     try {
       const result = await signIn(provider, { 
-        callbackUrl: '/dashboard',
+        callbackUrl,
         redirect: false // Don't redirect immediately, handle result
       })
 
@@ -120,7 +127,7 @@ export function SignInForm({ initialError = null }: { initialError?: string | nu
       const result = await signIn('local', {
         email: localEmail,
         password: localPassword,
-        callbackUrl: '/dashboard',
+        callbackUrl,
         redirect: false,
       })
 

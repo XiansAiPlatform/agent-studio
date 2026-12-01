@@ -7,7 +7,7 @@
 
 ## Summary
 
-The thirteen in-range dependencies now resolve to the versions in the spec, including Next.js 16.4.6. The five deferred majors are unchanged. `npm audit` reports zero vulnerabilities, `npm test` passed 328 tests, and `npm run build` compiled with Next.js 16.4.6.
+The thirteen in-range dependencies now resolve to the versions in the spec, including Next.js 16.4.6. The five deferred majors are unchanged. Merging `main` conflicted only in `package.json` and `package-lock.json`; the resolution keeps our newer ranges. `npm audit` reports zero vulnerabilities, `npm test` passed 587 tests on the merged tree, and `npm run build` compiled with Next.js 16.4.6.
 
 ## Verification
 
@@ -17,6 +17,11 @@ The thirteen in-range dependencies now resolve to the versions in the spec, incl
 | Audit | npm install, then npm audit | 0 vulnerabilities |
 | Unit tests | npm test | 45 files, 328 tests passed (vitest 5.1.2) |
 | Build | npm run build | Compiled and typechecked on Next.js 16.4.6. 86 pages generated |
+| Merge with main | git merge origin/main | Conflicts only in package.json and package-lock.json. Kept our ranges, which are newer than main on every differing package |
+| Tests after the merge | npm test | 77 files, 587 tests passed |
+| Build after the merge | npm run build | Compiled on Next.js 16.4.6. 89 pages generated |
+| Audit after the merge | npm audit | 0 vulnerabilities |
+| cross-spawn advisory | npm audit fix | cross-spawn 7.0.6 moved to 7.1.2. npm audit reports 0 vulnerabilities |
 
 Diff shown to the developer on: 2026-11-30
 
@@ -37,14 +42,36 @@ Diff shown to the developer on: 2026-11-30
 **Log check:** no secrets or personal data in the log folder.
 **Scope check:** the diff matches the update list. `tailwindcss` moved from `^4` to `^4.3.5`, which is the target in the spec. Transitive lockfile updates come from those installs.
 
+### Round 2, 2026-11-30
+
+**Verdict:** pass
+
+| Lens | Finding | Severity | Resolution |
+|---|---|---|---|
+| Code quality | Clean. The merge conflict was the devDependency block in package.json. Our newer ranges were kept, and the lockfile is the one those ranges already installed. |  |  |
+| Performance | Clean. No application path was rewritten to resolve the conflict. |  |  |
+| Security and tenancy | Clean. The minimatch override stays, and npm audit still reports zero vulnerabilities. |  |  |
+| Tests | Clean. The merged tree passed 587 tests and the production build. |  |  |
+| Temporal determinism | Clean. The merge adds no Temporal workflow code. |  |  |
+
+**Log check:** no secrets or personal data in the log folder.
+**Scope check:** bringing main in updates the application files to current main. The dependency resolution stays the versions from this issue, which are ahead of main.
+
 ## Hand-off
 
-**Commit message:** `fix: bump Next.js and in-range dependencies #186`
+**Commit message:** `fix: merge main into the dependency bump #186`
 
 **Files:**
+- `.github/`
+- `AGENTS.md`
+- `Dockerfile`
+- `docs/`
+- `middleware.ts`
+- `next.config.ts`
+- `scripts/`
+- `src/`
 - `package.json`
 - `package-lock.json`
-- `docs/work-item-log/186/`
 
 **PR title:** `fix: bump Next.js and in-range dependencies #186`
 
@@ -53,6 +80,8 @@ Raises Next.js from 16.4.3 to 16.4.6 so the moderate audit advisories clear, and
 
 Left on the current major: `@hookform/resolvers` 5, `lucide-react` 0.562, `eslint` 9, TypeScript 5.9, and `jsdom` 30.
 
-Verified with `npm audit` (0 vulnerabilities), `npm test` (328 passed), and `npm run build` (Next.js 16.4.6).
+Verified with `npm audit` (0 vulnerabilities), `npm test` (587 passed after merging main), and `npm run build` (Next.js 16.4.6).
+
+The merge with main kept these dependency ranges. They are newer than main on every package that differed.
 
 ## Developer notes

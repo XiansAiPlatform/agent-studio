@@ -12,6 +12,7 @@ import {
   MoreHorizontal,
   Copy,
   Check,
+  Pencil,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,14 +24,17 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
 import { useSecrets } from './hooks/use-secrets'
+import { useAgentNameMap } from './hooks/use-scope-options'
 import {
   CreateSecretRequest,
   TenantSecret,
+  UpdateSecretRequest,
   getSecretDescription,
   getSecretScopeLabel,
 } from './types'
 import { AddSecretDialog } from './components/add-secret-dialog'
 import { DeleteSecretDialog } from './components/delete-secret-dialog'
+import { EditSecretDialog } from './components/edit-secret-dialog'
 import { SecretScopeBadge } from './components/secret-scope-badge'
 
 function formatDate(value: string | null | undefined): string {
@@ -48,13 +52,15 @@ function formatDate(value: string | null | undefined): string {
 
 export default function SecretsPage() {
   const [showAdd, setShowAdd] = useState(false)
+  const [editTarget, setEditTarget] = useState<TenantSecret | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<TenantSecret | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [search, setSearch] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
-  const { secrets, isLoading, error, fetchSecrets, createSecret, deleteSecret } =
+  const { secrets, isLoading, error, fetchSecrets, createSecret, updateSecret, deleteSecret } =
     useSecrets()
+  const agentNames = useAgentNameMap(secrets)
 
   useEffect(() => {
     fetchSecrets()
@@ -65,7 +71,7 @@ export default function SecretsPage() {
     const list = q
       ? secrets.filter((s) => {
           if (s.key.toLowerCase().includes(q)) return true
-          if (getSecretScopeLabel(s).toLowerCase().includes(q)) return true
+          if (getSecretScopeLabel(s, agentNames).toLowerCase().includes(q)) return true
           const desc = getSecretDescription(s)
           return desc ? desc.toLowerCase().includes(q) : false
         })
@@ -82,6 +88,18 @@ export default function SecretsPage() {
       fetchSecrets()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to add secret')
+      throw err
+    }
+  }
+
+  const handleEdit = async (data: UpdateSecretRequest) => {
+    if (!editTarget) return
+    try {
+      await updateSecret(editTarget.id, data)
+      toast.success(`Secret "${editTarget.key}" updated`)
+      fetchSecrets()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update secret')
       throw err
     }
   }
@@ -248,6 +266,10 @@ export default function SecretsPage() {
                           <Copy className="mr-2 h-4 w-4" />
                           Copy key
                         </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setEditTarget(secret)}>
+                          <Pencil className="mr-2 h-4 w-4" />
+                          Edit
+                        </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => setDeleteTarget(secret)}
                           className="text-destructive focus:text-destructive"
@@ -258,7 +280,7 @@ export default function SecretsPage() {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  <SecretScopeBadge secret={secret} />
+                  <SecretScopeBadge secret={secret} agentNames={agentNames} />
                   {description && (
                     <p className="text-xs text-muted-foreground line-clamp-2">
                       {description}
@@ -361,7 +383,7 @@ export default function SecretsPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <SecretScopeBadge secret={secret} />
+                        <SecretScopeBadge secret={secret} agentNames={agentNames} />
                       </td>
                       <td className="px-4 py-3 text-muted-foreground hidden md:table-cell">
                         {formatDate(secret.createdAt)}
@@ -381,6 +403,10 @@ export default function SecretsPage() {
                             <DropdownMenuItem onClick={() => handleCopyKey(secret)}>
                               <Copy className="mr-2 h-4 w-4" />
                               Copy key
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setEditTarget(secret)}>
+                              <Pencil className="mr-2 h-4 w-4" />
+                              Edit
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => setDeleteTarget(secret)}
@@ -403,6 +429,15 @@ export default function SecretsPage() {
 
       {/* Dialogs */}
       <AddSecretDialog open={showAdd} onOpenChange={setShowAdd} onSubmit={handleAdd} />
+
+      <EditSecretDialog
+        secret={editTarget}
+        agentNames={agentNames}
+        onOpenChange={(open) => {
+          if (!open) setEditTarget(null)
+        }}
+        onSubmit={handleEdit}
+      />
 
       <DeleteSecretDialog
         secret={deleteTarget}

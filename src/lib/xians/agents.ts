@@ -6,7 +6,7 @@
 
 import { XiansClient } from './client'
 import { decodeAgentNameParam, encodeAgentNamePath, normalizeAgentName } from './agent-name'
-import { XiansAgent, CreateAgentRequest, PaginatedResponse, XiansAgentTemplate, XiansAgentDeployment, XiansAgentDeploymentsResponse, XiansAgentActivation, CreateAgentActivationRequest, XiansAgentDeploymentDetail, AgentAccess, AgentAccessLevel } from './types'
+import { XiansAgent, CreateAgentRequest, PaginatedResponse, XiansAgentTemplate, XiansAgentDeployment, XiansAgentDeploymentsResponse, XiansAgentActivation, CreateAgentActivationRequest, XiansAgentDeploymentDetail, AgentAccess, AgentAccessLevel, ActivationShare, UpdateActivationShareRequest, ShareResolution } from './types'
 
 export class XiansAgentsApi {
   constructor(private client: XiansClient) {}
@@ -347,6 +347,47 @@ export class XiansAgentsApi {
         name: data.name != null ? normalizeAgentName(data.name) : data.name,
       }
     )
+  }
+
+  /**
+   * Get an activation's share, including the current secret
+   * GET /api/v1/admin/tenants/{tenantId}/agentActivations/{activationId}/share
+   */
+  async getActivationShare(tenantId: string, activationId: string): Promise<ActivationShare> {
+    return this.client.get<ActivationShare>(this.sharePath(tenantId, activationId))
+  }
+
+  /**
+   * Save an activation's share audience, domains, and on or off
+   * PUT /api/v1/admin/tenants/{tenantId}/agentActivations/{activationId}/share
+   */
+  async updateActivationShare(
+    tenantId: string,
+    activationId: string,
+    data: UpdateActivationShareRequest
+  ): Promise<ActivationShare> {
+    return this.client.put<ActivationShare>(this.sharePath(tenantId, activationId), data)
+  }
+
+  /**
+   * Replace an activation's share secret; the old link stops working
+   * POST /api/v1/admin/tenants/{tenantId}/agentActivations/{activationId}/share/reset
+   */
+  async resetActivationShare(tenantId: string, activationId: string): Promise<ActivationShare> {
+    return this.client.post<ActivationShare>(`${this.sharePath(tenantId, activationId)}/reset`)
+  }
+
+  /**
+   * Resolve a share secret for a signed-in visitor. Rejects with 403 when the
+   * secret is unknown, off, replaced, or the visitor is outside the audience.
+   * POST /api/v1/admin/shares/resolve
+   */
+  async resolveShare(secret: string, visitor: string): Promise<ShareResolution> {
+    return this.client.post<ShareResolution>('/api/v1/admin/shares/resolve', { secret, visitor })
+  }
+
+  private sharePath(tenantId: string, activationId: string): string {
+    return `/api/v1/admin/tenants/${encodeURIComponent(tenantId)}/agentActivations/${encodeURIComponent(activationId)}/share`
   }
 
   /**

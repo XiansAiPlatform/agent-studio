@@ -8,6 +8,13 @@ Some identity providers issue an email claim that is not proven to belong to the
 
 This feature lets you require, per identity provider, that the email is verified before a user is let in.
 
+**Share links.** A share link whose audience is "signed-in users from these email domains" admits anyone whose
+sign-in email ends in a listed domain, whether or not they have a role in the tenant. That makes the email the
+whole gate. If any tenant uses that audience, require verification for every enabled provider, because otherwise
+someone whose provider lets them choose an email can claim an address on a shared domain. The other two
+audiences do not depend on this: "signed-in users with the link" admits anyone signed in by design, and
+"people who already have access" matches existing tenant members and access lists.
+
 ## How it works
 
 The setting is off by default. When verification is required for a provider, Studio checks the claims in the sign-in **ID token**. 

@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Calendar } from 'lucide-react';
-import { DATE_RANGES, type DateRange } from '../types';
+import { DATE_RANGE_PRESETS, type DateRange } from '../types';
 import { formatDateForInput } from '../utils';
 
 interface FiltersSectionProps {
@@ -35,7 +35,7 @@ export function FiltersSection({
               </div>
             </SelectTrigger>
             <SelectContent>
-              {DATE_RANGES.map((range) => (
+              {DATE_RANGE_PRESETS.map((range) => (
                 <SelectItem key={range.value} value={range.value}>
                   {range.label}
                 </SelectItem>

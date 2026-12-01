@@ -36,6 +36,7 @@ import {
   KeyRound,
   CalendarClock,
   ChevronDown,
+  Link2,
   type LucideIcon,
 } from 'lucide-react';
 import { AGENT_STATUS_CONFIG } from '@/lib/agent-status-config';
@@ -46,6 +47,8 @@ interface AgentActionsSliderProps {
   agent: Agent;
   sliderType: SliderType;
   canEdit?: boolean;
+  /** Owner of the agent, Tenant Admin, or SysAdmin. */
+  canShare?: boolean;
   onSliderTypeChange: (type: SliderType) => void;
   onActivateClick: () => void;
   onDeactivateClick: () => void;
@@ -208,6 +211,7 @@ export function AgentActionsSlider({
   onRedeployClick,
   onUndeployClick,
   canEdit = true,
+  canShare = false,
 }: AgentActionsSliderProps) {
   const { isParticipantMode } = useParticipantLayout();
   const canAccessSettings = !isParticipantMode && canEdit;
@@ -337,6 +341,13 @@ export function AgentActionsSlider({
                   label="Secrets"
                 />
               )}
+              {canShare && (
+                <MenuButton
+                  icon={Link2}
+                  label="Share"
+                  onClick={() => onSliderTypeChange('share')}
+                />
+              )}
               {canAccessSettings && (
                 <MenuLink
                   href={`/settings/schedules?agentName=${encodeURIComponent(agent.template)}&activationName=${encodeURIComponent(agent.name)}`}
@@ -449,6 +460,14 @@ export function AgentActionsSlider({
                 </div>
               </div>
             </Button>
+
+            {canShare && (
+              <MenuButton
+                icon={Link2}
+                label="Share"
+                onClick={() => onSliderTypeChange('share')}
+              />
+            )}
 
             <Separator className="opacity-40" />
 
