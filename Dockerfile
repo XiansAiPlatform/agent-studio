@@ -4,9 +4,13 @@
 # Multi-stage build for Next.js application following best practices
 
 FROM node:22-alpine AS base
-# Pull in Alpine security fixes (e.g. zlib, CVE-2026-4738) that are newer than
-# the node base image. Runs whenever the base image digest changes.
-RUN apk upgrade --no-cache
+# Pull in Alpine security fixes (e.g. zlib, CVE-2026-4738; busybox
+# CVE-2026-140044; openssl CVE-2026-107494/124709) that are newer than the node
+# base image. Without the date argument this layer only reruns when the base
+# image digest changes, so CI's layer cache kept serving packages from before a
+# fix. The workflows pass today's date, which reruns it at least once a day.
+ARG APK_UPGRADE_DATE=unset
+RUN echo "apk upgrade for ${APK_UPGRADE_DATE}" && apk upgrade --no-cache
 
 # Install dependencies only when needed
 FROM base AS deps
