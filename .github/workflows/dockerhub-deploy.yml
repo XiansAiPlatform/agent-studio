@@ -59,6 +59,12 @@ jobs:
           org.opencontainers.image.description=Agent Studio - AI Agent workflow management platform
           org.opencontainers.image.vendor=${{ env.DOCKERHUB_ORG }}
 
+    # Changes daily, so the cached `apk upgrade` layer is rebuilt at least once
+    # a day and published images get Alpine security fixes (see Dockerfile).
+    - name: Get date for apk upgrade cache
+      id: apk-date
+      run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
     - name: Build and push by digest
       id: build
       uses: docker/build-push-action@v7
@@ -67,6 +73,8 @@ jobs:
         file: ./Dockerfile
         platforms: ${{ matrix.platform }}
         labels: ${{ steps.meta.outputs.labels }}
+        build-args: |
+          APK_UPGRADE_DATE=${{ steps.apk-date.outputs.date }}
         # Provenance adds an extra manifest per platform, which conflicts with
         # assembling the manifest list by digest in the publish job.
         provenance: false

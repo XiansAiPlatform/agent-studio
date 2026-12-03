@@ -1,28 +1,9 @@
 import type { NextConfig } from "next";
+import { NON_PAGE_CONTENT_SECURITY_POLICY } from "./src/lib/security/csp";
 
-// Pragmatic Content-Security-Policy that does not require code changes elsewhere.
-// Notes on why each relaxation exists (so it can be tightened later):
-// - script-src 'unsafe-inline': the theme-bootstrap inline <script> in
-//   src/app/layout.tsx and Next.js's own hydration inline scripts.
-// - script-src 'unsafe-eval': required by Next dev HMR and the ace/jsoneditor editors.
-// - style-src 'unsafe-inline': next-themes/Radix/Tailwind inject inline styles.
-// - font-src 'self' data:: fonts are self-hosted via next/font (same-origin),
-//   so no external font CDN allowance is needed.
-// - img-src https: data: blob:: user/markdown content can reference external images.
-// - connect-src 'self': SSE (/api/messaging/listen) and all data fetches are same-origin.
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
-  "img-src 'self' data: blob: https:",
-  "connect-src 'self'",
-  "worker-src 'self' blob:",
-  "frame-ancestors 'self'",
-  "base-uri 'self'",
-  "form-action 'self' https:",
-  "object-src 'none'",
-].join('; ');
+// The Content-Security-Policy for pages is set per request in middleware.ts,
+// because it carries a fresh script nonce (see src/lib/security/csp.ts).
+// API routes don't render pages, so they get a fixed, deny-by-default policy.
 
 const nextConfig: NextConfig = {
   // Next.js 16 blocks /_next assets when the browser host differs from the
@@ -42,13 +23,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: '/api/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: NON_PAGE_CONTENT_SECURITY_POLICY },
+        ],
+      },
+      {
         // Apply security headers to all routes
         source: '/:path*',
         headers: [
-          {
-            key: 'Content-Security-Policy',
-            value: contentSecurityPolicy
-          },
           {
             key: 'X-DNS-Prefetch-Control',
             value: 'on'

@@ -8,7 +8,7 @@ import { SessionGuard } from "@/components/session-guard";
 import { AuthErrorBoundary } from "@/components/auth-error-boundary";
 import { Toaster } from "@/components/ui/sonner";
 import { FaviconUpdater } from "@/components/favicon-updater";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { CURRENT_TENANT_COOKIE } from "@/lib/api/with-tenant";
 import { DEFAULT_FAVICON, tenantFaviconProxyUrl } from "@/lib/tenant/favicon";
 
@@ -68,6 +68,8 @@ export default async function RootLayout({
   // selected, the default icon is used. The favicon route also falls back to
   // the default icon when the user isn't logged in.
   const tenantId = (await cookies()).get(CURRENT_TENANT_COOKIE)?.value;
+  // Per-request CSP nonce set by middleware.ts. Inline scripts must carry it.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const faviconHref = tenantId ? tenantFaviconProxyUrl(tenantId) : DEFAULT_FAVICON;
 
   // Read at request time (this layout is dynamic because of cookies()), so the
@@ -91,6 +93,8 @@ export default async function RootLayout({
         />
         {/* Inline script runs before React — cannot import COLOR_THEMES. Keep the theme list below in sync with src/lib/themes.ts when adding new themes. */}
         <script
+          nonce={nonce}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{
             __html: `(function(){var t=localStorage.getItem("agent-studio-color-theme");if(t==="lingon"||t==="fjord"||t==="skog"||t==="zenith"||t==="gaia"){document.documentElement.setAttribute("data-theme",t)}else{document.documentElement.setAttribute("data-theme","lingon")}})();`,
           }}
@@ -104,6 +108,7 @@ export default async function RootLayout({
               defaultTheme="system"
               enableSystem
               disableTransitionOnChange
+              nonce={nonce}
             >
               <ColorThemeProvider>
                 <FaviconUpdater />
