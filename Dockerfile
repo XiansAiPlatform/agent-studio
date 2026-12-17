@@ -3,7 +3,7 @@
 # Agent Studio Dockerfile
 # Multi-stage build for Next.js application following best practices
 
-FROM node:22-alpine AS base
+FROM node:24-alpine AS base
 # Pull in Alpine security fixes (e.g. zlib, CVE-2026-4738; busybox
 # CVE-2026-140044; openssl CVE-2026-107494/124709) that are newer than the node
 # base image. Without the date argument this layer only reruns when the base
