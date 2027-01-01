@@ -9,7 +9,7 @@ const METHODS = ['log', 'info', 'warn', 'error', 'debug'] as const
  * Adds the timestamp to the first argument when it is a string, so
  * printf-style calls such as console.error('Failed: %s', id) keep working.
  */
-export function withTimestamp(args: unknown[], now: Date = new Date()): unknown[] {
+function withTimestamp(args: unknown[], now: Date = new Date()): unknown[] {
   const ts = now.toISOString()
   return typeof args[0] === 'string' ? [`${ts} ${args[0]}`, ...args.slice(1)] : [ts, ...args]
 }
