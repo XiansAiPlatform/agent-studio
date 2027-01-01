@@ -3,7 +3,7 @@
 # Agent Studio Dockerfile
 # Multi-stage build for Next.js application following best practices
 
-FROM node:22-alpine AS base
+FROM node:24-alpine AS base
 # Pull in Alpine security fixes (e.g. zlib, CVE-2026-4738; busybox
 # CVE-2026-140044; openssl CVE-2026-107494/124709) that are newer than the node
 # base image. Without the date argument this layer only reruns when the base
@@ -97,7 +97,7 @@ ENV HOSTNAME="0.0.0.0"
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1
+    CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/health || exit 1
 
 # Start the application
 CMD ["node", "server.js"]
